@@ -4,6 +4,7 @@ pipeline {
 
     environment {
         IMAGE_NAME = 'employee-management'
+        DOCKERHUB_USER = 'sagardocker1777'
     }
 
     stages {
@@ -16,8 +17,6 @@ pipeline {
 
         stage('Docker Build') {
             steps {
-                echo 'Building Employee Management Docker image'
-
                 sh '''
                     docker build \
                     -t ${IMAGE_NAME}:${BUILD_NUMBER} \
@@ -30,8 +29,6 @@ pipeline {
 
         stage('Python Validation') {
             steps {
-                echo 'Validating Python application'
-
                 sh '''
                     docker run --rm \
                     ${IMAGE_NAME}:${BUILD_NUMBER} \
@@ -53,8 +50,8 @@ pipeline {
                 withCredentials([
                     usernamePassword(
                         credentialsId: 'dockerhub-credentials',
-                        usernameVariable: 'DOCKERHUB_USER',
-                        passwordVariable: 'DOCKERHUB_TOKEN'
+                        usernameVariable: 'DH_USER',
+                        passwordVariable: 'DH_TOKEN'
                     )
                 ]) {
                     sh '''
@@ -62,30 +59,40 @@ pipeline {
 
                         trap 'docker logout >/dev/null 2>&1 || true' EXIT
 
-                        docker login \
-                        -u "$DOCKERHUB_USER" \
-                        --password-stdin <<EOF
-$DOCKERHUB_TOKEN
-EOF
+                        echo "$DH_TOKEN" | docker login \
+                        -u "$DH_USER" --password-stdin
 
                         docker tag ${IMAGE_NAME}:${BUILD_NUMBER} \
-                        "$DOCKERHUB_USER/${IMAGE_NAME}:${BUILD_NUMBER}"
+                        ${DOCKERHUB_USER}/${IMAGE_NAME}:${BUILD_NUMBER}
 
                         docker tag ${IMAGE_NAME}:latest \
-                        "$DOCKERHUB_USER/${IMAGE_NAME}:latest"
+                        ${DOCKERHUB_USER}/${IMAGE_NAME}:latest
 
-                        docker push "$DOCKERHUB_USER/${IMAGE_NAME}:${BUILD_NUMBER}"
-
-                        docker push "$DOCKERHUB_USER/${IMAGE_NAME}:latest"
+                        docker push ${DOCKERHUB_USER}/${IMAGE_NAME}:${BUILD_NUMBER}
+                        docker push ${DOCKERHUB_USER}/${IMAGE_NAME}:latest
                     '''
                 }
+            }
+        }
+
+        stage('Deploy to Application') {
+            steps {
+                sh '''
+                    cd /var/jenkins-project/application/backend
+
+                    docker compose pull backend
+
+                    docker compose up -d backend
+
+                    docker compose ps
+                '''
             }
         }
     }
 
     post {
         success {
-            echo 'SUCCESS: Application image published to Docker Hub!'
+            echo 'SUCCESS: Build, validation, Docker Hub push and deployment completed!'
         }
 
         failure {
