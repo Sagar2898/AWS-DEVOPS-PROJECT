@@ -10,22 +10,7 @@ pipeline {
 
         stage('Checkout') {
             steps {
-                echo 'Checking out source code from GitHub'
-                checkout scm
-            }
-        }
-
-        stage('Python Validation') {
-            steps {
-                echo 'Validating Flask application'
-
-                sh '''
-                    docker run --rm \
-                    -v "$WORKSPACE/application/backend:/app" \
-                    -w /app \
-                    python:3.12-slim \
-                    python -m py_compile app.py
-                '''
+                echo 'Source code is checked out from GitHub'
             }
         }
 
@@ -39,6 +24,18 @@ pipeline {
                     -t ${IMAGE_NAME}:latest \
                     -f application/backend/Dockerfile \
                     application/backend
+                '''
+            }
+        }
+
+        stage('Python Validation') {
+            steps {
+                echo 'Validating Python application inside Docker image'
+
+                sh '''
+                    docker run --rm \
+                    ${IMAGE_NAME}:${BUILD_NUMBER} \
+                    python -m py_compile app.py
                 '''
             }
         }
@@ -64,3 +61,4 @@ pipeline {
         }
     }
 }
+
