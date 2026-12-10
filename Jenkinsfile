@@ -2,36 +2,65 @@
 pipeline {
     agent any
 
+    environment {
+        IMAGE_NAME = 'employee-management'
+    }
+
     stages {
+
         stage('Checkout') {
             steps {
-                echo 'Starting Employee Management CI/CD Pipeline'
-                echo 'Connecting to GitHub repository'
+                echo 'Checking out source code from GitHub'
+                checkout scm
             }
         }
 
-        stage('Build') {
+        stage('Python Validation') {
             steps {
-                echo 'Application build stage started'
-                echo 'Preparing Flask application'
+                echo 'Validating Flask application'
+
+                sh '''
+                    docker run --rm \
+                    -v "$WORKSPACE/application/backend:/app" \
+                    -w /app \
+                    python:3.12-slim \
+                    python -m py_compile app.py
+                '''
             }
         }
 
-        stage('Test') {
+        stage('Docker Build') {
             steps {
-                echo 'Application testing stage started'
-                echo 'Employee Management application is ready'
+                echo 'Building Employee Management Docker image'
+
+                sh '''
+                    docker build \
+                    -t ${IMAGE_NAME}:${BUILD_NUMBER} \
+                    -t ${IMAGE_NAME}:latest \
+                    -f application/backend/Dockerfile \
+                    application/backend
+                '''
+            }
+        }
+
+        stage('Docker Image Verification') {
+            steps {
+                echo 'Verifying Docker image'
+
+                sh '''
+                    docker image inspect ${IMAGE_NAME}:${BUILD_NUMBER}
+                '''
             }
         }
     }
 
     post {
         success {
-            echo 'CI/CD Pipeline completed successfully!'
+            echo 'SUCCESS: Docker image built and verified!'
         }
 
         failure {
-            echo 'CI/CD Pipeline failed. Please check the logs.'
+            echo 'FAILED: Check Jenkins console output.'
         }
     }
 }
