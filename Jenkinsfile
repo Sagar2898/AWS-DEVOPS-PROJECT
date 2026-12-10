@@ -10,7 +10,7 @@ pipeline {
 
         stage('Checkout') {
             steps {
-                echo 'Source code is checked out from GitHub'
+                echo 'Source code checked out from GitHub'
             }
         }
 
@@ -30,7 +30,7 @@ pipeline {
 
         stage('Python Validation') {
             steps {
-                echo 'Validating Python application inside Docker image'
+                echo 'Validating Python application'
 
                 sh '''
                     docker run --rm \
@@ -42,23 +42,54 @@ pipeline {
 
         stage('Docker Image Verification') {
             steps {
-                echo 'Verifying Docker image'
-
                 sh '''
                     docker image inspect ${IMAGE_NAME}:${BUILD_NUMBER}
                 '''
+            }
+        }
+
+        stage('Push to Docker Hub') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKERHUB_USER',
+                        passwordVariable: 'DOCKERHUB_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set -eu
+
+                        trap 'docker logout >/dev/null 2>&1 || true' EXIT
+
+                        docker login \
+                        -u "$DOCKERHUB_USER" \
+                        --password-stdin <<EOF
+$DOCKERHUB_TOKEN
+EOF
+
+                        docker tag ${IMAGE_NAME}:${BUILD_NUMBER} \
+                        "$DOCKERHUB_USER/${IMAGE_NAME}:${BUILD_NUMBER}"
+
+                        docker tag ${IMAGE_NAME}:latest \
+                        "$DOCKERHUB_USER/${IMAGE_NAME}:latest"
+
+                        docker push "$DOCKERHUB_USER/${IMAGE_NAME}:${BUILD_NUMBER}"
+
+                        docker push "$DOCKERHUB_USER/${IMAGE_NAME}:latest"
+                    '''
+                }
             }
         }
     }
 
     post {
         success {
-            echo 'SUCCESS: Docker image built and verified!'
+            echo 'SUCCESS: Application image published to Docker Hub!'
         }
 
         failure {
-            echo 'FAILED: Check Jenkins console output.'
+            echo 'FAILED: Check Jenkins Console Output.'
         }
     }
 }
-
