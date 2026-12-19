@@ -1,7 +1,7 @@
 
 services:
   backend:
-    build: .
+    image: sagardocker1777/employee-management:9
     container_name: employee-backend
     ports:
       - "5000:5000"

@@ -1,0 +1,27 @@
+# Secrets and environment files
+.env
+.env.*
+!.env.example
+
+# AWS credentials
+.aws/
+**/.aws/
+
+# Downloaded AWS CLI installer
+**/awscliv2.zip
+
+# Terraform generated files
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/terraform.tfvars
+**/terraform.tfvars.json
+**/.terraform.lock.hcl
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Logs
+*.log
+application/backend/aws/
